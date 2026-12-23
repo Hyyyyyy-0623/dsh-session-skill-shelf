@@ -1,9 +1,10 @@
 /**
  * Host half of the merged skill hub.
  *
- * It owns three related things:
+ * It owns the related pieces of the merged skill hub:
  *  - the durable, reversible enable gate for the global skill catalog;
- *  - a global catalog RPC used by the left-sidebar "Available skills" page;
+ *  - a global catalog RPC used by the left-sidebar "Available skills" page,
+ *    including persistent enable and pin settings;
  *  - a session-aware catalog RPC used by the in-conversation skill shelf.
  *
  * DSH 0.3.0-rc.4 has no per-skill enable API. The enable gate therefore wraps
@@ -22,6 +23,7 @@ const GLOBAL_CHANNEL = '/dsh-skill-hub-global'
 const LIST_ENDPOINT = 'list'
 const READ_ENDPOINT = 'read'
 const SET_ENDPOINT = 'set'
+const PIN_ENDPOINT = 'pin'
 const WAIT_MS = 12000
 const MAX_SESSION_ID_LENGTH = 512
 const STATE_VERSION = 1
@@ -57,12 +59,13 @@ function resolveStateHome() {
 
 // Intentionally retain the original plugin's data path so switches already
 // saved by "Available skills" remain effective after the merge.
-const STATE_FILE = join(
+const STATE_DIRECTORY = join(
   resolveStateHome(),
   'data',
   'dsh-local-view-686f02c5-827f-428a-b5cb-c3034800b053',
-  'disabled-skills.json',
 )
+const STATE_FILE = join(STATE_DIRECTORY, 'disabled-skills.json')
+const PIN_STATE_FILE = join(STATE_DIRECTORY, 'pinned-skills.json')
 
 function loadDisabledState(warn) {
   let text
@@ -91,17 +94,14 @@ function loadDisabledState(warn) {
   }
 }
 
-async function writeDisabledState(disabled) {
-  const directory = dirname(STATE_FILE)
+async function writeJsonState(file, value) {
+  const directory = dirname(file)
   await mkdir(directory, { recursive: true })
-  const temporary = `${STATE_FILE}.${process.pid}.${++temporarySerial}.tmp`
-  const body = `${JSON.stringify({
-    version: STATE_VERSION,
-    disabled: [...disabled].sort(),
-  }, null, 2)}\n`
+  const temporary = `${file}.${process.pid}.${++temporarySerial}.tmp`
+  const body = `${JSON.stringify(value, null, 2)}\n`
   try {
     await writeFile(temporary, body, 'utf8')
-    await rename(temporary, STATE_FILE)
+    await rename(temporary, file)
   } catch (error) {
     try {
       await unlink(temporary)
@@ -110,6 +110,51 @@ async function writeDisabledState(disabled) {
     }
     throw error
   }
+}
+
+function loadPinnedState(warn) {
+  let text
+  try {
+    text = readFileSync(PIN_STATE_FILE, 'utf8')
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') return []
+    warn?.(`skill-hub: saved pin state could not be read: ${errorMessage(error)}`)
+    return []
+  }
+
+  try {
+    const parsed = JSON.parse(text)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)
+      || parsed.version !== STATE_VERSION || !Array.isArray(parsed.pinned)) {
+      throw new Error('unexpected pin state shape')
+    }
+    const pinned = []
+    const seen = new Set()
+    for (const name of parsed.pinned) {
+      if (typeof name === 'string' && SKILL_NAME.test(name) && !seen.has(name)) {
+        seen.add(name)
+        pinned.push(name)
+      }
+    }
+    return pinned
+  } catch (error) {
+    warn?.(`skill-hub: saved pin state was ignored: ${errorMessage(error)}`)
+    return []
+  }
+}
+
+async function writeDisabledState(disabled) {
+  await writeJsonState(STATE_FILE, {
+    version: STATE_VERSION,
+    disabled: [...disabled].sort(),
+  })
+}
+
+async function writePinnedState(pinned) {
+  await writeJsonState(PIN_STATE_FILE, {
+    version: STATE_VERSION,
+    pinned: [...pinned],
+  })
 }
 
 function restoreOwnProperty(target, key, descriptor) {
@@ -239,6 +284,23 @@ function parseSetRequest(payload) {
   return { ok: true, name: payload.name, enabled: payload.enabled }
 }
 
+function parsePinRequest(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'Expected a JSON object payload.' }
+  }
+  const keys = Object.keys(payload)
+  if (keys.length !== 2 || !Object.hasOwn(payload, 'name') || !Object.hasOwn(payload, 'pinned')) {
+    return { ok: false, message: 'Expected exactly name and pinned.' }
+  }
+  if (typeof payload.name !== 'string' || !SKILL_NAME.test(payload.name)) {
+    return { ok: false, message: 'The name field must be a valid skill name.' }
+  }
+  if (typeof payload.pinned !== 'boolean') {
+    return { ok: false, message: 'The pinned field must be a boolean.' }
+  }
+  return { ok: true, name: payload.name, pinned: payload.pinned }
+}
+
 /** Keep only summary fields for the session launcher; never expose paths or bodies. */
 function publicSessionSkills(skills) {
   const list = Array.isArray(skills) ? skills : []
@@ -277,6 +339,12 @@ export function apply(ctx) {
   const rawSkills = ctx.skills[RAW_SKILLS] ?? ctx.skills
   const warn = message => ctx.logger?.warn?.(message)
   const gate = acquireGate(rawSkills, warn)
+  if (gate.pinState === undefined) {
+    // Share pins alongside the gate so mounted/reloaded copies serialize their
+    // writes and see the same order without another singleton store.
+    gate.pinState = { names: loadPinnedState(warn), writeChain: Promise.resolve() }
+  }
+  const pinState = gate.pinState
 
   let gateReleased = false
   ctx.effect(() => () => {
@@ -337,6 +405,7 @@ export function apply(ctx) {
     return {
       complete: snapshot.complete === true,
       skills: publicGlobalSkills(snapshot.skills, gate.disabled),
+      pins: [...pinState.names],
     }
   }
 
@@ -402,6 +471,34 @@ export function apply(ctx) {
     return queued
   }
 
+  const setPinned = (name, pinned, signal) => {
+    const operation = async () => {
+      if (signal.aborted || disposed) {
+        return failure('available-skills/aborted', 'The skill change was cancelled.')
+      }
+      const currentlyPinned = pinState.names.includes(name)
+      if (currentlyPinned === pinned) {
+        return { ok: true, value: { name, pinned, pins: [...pinState.names] } }
+      }
+      const next = pinned
+        ? [name, ...pinState.names.filter(item => item !== name)]
+        : pinState.names.filter(item => item !== name)
+      try {
+        await writePinnedState(next)
+      } catch (error) {
+        warn(`skill-hub: saved pin state could not be written: ${errorMessage(error)}`)
+        return failure('available-skills/persist-failed', 'The pin setting could not be saved.')
+      }
+      pinState.names = next
+      invalidateCatalog()
+      return { ok: true, value: { name, pinned, pins: [...pinState.names] } }
+    }
+
+    const queued = pinState.writeChain.then(operation, operation)
+    pinState.writeChain = queued.then(() => undefined, () => undefined)
+    return queued
+  }
+
   const sessionHandler = async (endpoint, payload, signal, peer) => {
     if (peer?.principal?.kind !== 'owner') {
       return failure('session-skill-shelf/forbidden', 'Only the DSH owner can read this catalog.')
@@ -431,6 +528,7 @@ export function apply(ctx) {
         value: {
           revision: startedAt,
           skills: publicSessionSkills(value?.skills),
+          pins: [...pinState.names],
         },
       }
     } catch (error) {
@@ -455,6 +553,17 @@ export function apply(ctx) {
       } catch (error) {
         warn(`skill-hub: set failed: ${errorMessage(error)}`)
         return failure('available-skills/set-failed', 'The skill setting could not be changed.')
+      }
+    }
+
+    if (endpoint === PIN_ENDPOINT) {
+      const request = parsePinRequest(payload)
+      if (!request.ok) return failure('available-skills/bad-request', request.message)
+      try {
+        return await setPinned(request.name, request.pinned, signal)
+      } catch (error) {
+        warn(`skill-hub: pin failed: ${errorMessage(error)}`)
+        return failure('available-skills/pin-failed', 'The pin setting could not be changed.')
       }
     }
 

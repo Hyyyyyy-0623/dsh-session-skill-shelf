@@ -15,6 +15,8 @@ window.__ModuleLoader__.load({
     const RETRY_MS = 1500
     const CONFIRM_FALLBACK_MS = 3000
     const QUEUE_SETTLE_MS = 300
+    const SORT_OPTIONS = ['default', 'name-asc', 'name-desc']
+    const SORT_STORAGE_KEY = 'dsh-skill-hub.sort'
 
     const ZH = {
       'header.label': '技能',
@@ -68,6 +70,14 @@ window.__ModuleLoader__.load({
       'footer.note': '按当前会话的工作区与 preset 实时解析。',
       'list.label': '当前会话可用技能',
       'refreshing': '正在刷新技能目录…',
+      'sort.label': '排序方式',
+      'sort.default': '默认排序',
+      'sort.nameAsc': '名称 A → Z',
+      'sort.nameDesc': '名称 Z → A',
+      'pin.add': '固定 {name} 到顶部',
+      'pin.remove': '取消固定 {name}',
+      'pin.error': '无法更新固定状态，请重试。',
+      'pin.errorSave': '无法保存固定状态，请重试。',
     }
 
     const EN = {
@@ -122,6 +132,14 @@ window.__ModuleLoader__.load({
       'footer.note': 'Resolved live for this conversation’s workspace and preset.',
       'list.label': 'Skills available to this conversation',
       'refreshing': 'Refreshing the skill catalog…',
+      'sort.label': 'Sort by',
+      'sort.default': 'Default',
+      'sort.nameAsc': 'Name A → Z',
+      'sort.nameDesc': 'Name Z → A',
+      'pin.add': 'Pin {name} to top',
+      'pin.remove': 'Unpin {name}',
+      'pin.error': 'Could not update the pin. Try again.',
+      'pin.errorSave': 'Could not save the pin. Try again.',
     }
 
     const GLOBAL_ZH = {
@@ -157,6 +175,14 @@ window.__ModuleLoader__.load({
       'toggle.errorSave': '无法保存开关状态，请重试。',
       'toggle.errorForbidden': '仅 DSH 所有者可以更改 Skill 开关。',
       'toggle.errorInvalid': '开关请求无效，请重试。',
+      'sort.label': '排序方式',
+      'sort.default': '默认排序',
+      'sort.nameAsc': '名称 A → Z',
+      'sort.nameDesc': '名称 Z → A',
+      'pin.add': '固定 {name} 到顶部',
+      'pin.remove': '取消固定 {name}',
+      'pin.error': '无法更新固定状态，请重试。',
+      'pin.errorSave': '无法保存固定状态，请重试。',
       'skill.noDescription': '暂无用途说明',
       'source.bundled': '内置',
       'source.user-dsh': '用户 DSH 目录',
@@ -201,6 +227,14 @@ window.__ModuleLoader__.load({
       'toggle.errorSave': 'Could not save the switch state. Try again.',
       'toggle.errorForbidden': 'Only the DSH owner can change skill switches.',
       'toggle.errorInvalid': 'The switch request was invalid. Try again.',
+      'sort.label': 'Sort by',
+      'sort.default': 'Default',
+      'sort.nameAsc': 'Name A → Z',
+      'sort.nameDesc': 'Name Z → A',
+      'pin.add': 'Pin {name} to top',
+      'pin.remove': 'Unpin {name}',
+      'pin.error': 'Could not update the pin. Try again.',
+      'pin.errorSave': 'Could not save the pin. Try again.',
       'skill.noDescription': 'No description provided.',
       'source.bundled': 'Bundled',
       'source.user-dsh': 'User DSH folder',
@@ -393,6 +427,49 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary);
 }
 .sks-refresh[data-refreshing='true'] svg { animation: sks-spin 900ms linear infinite; }
+.sks-sort-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.sks-sort {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 34px;
+  max-width: 112px;
+  margin: 0;
+  padding: 0 23px 0 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 32px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.sks-sort:hover {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+}
+.sks-sort:focus-visible {
+  outline: 2px solid var(--sks-brand);
+  outline-offset: 2px;
+}
+.sks-sort-chevron {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: var(--dsw-alias-label-secondary);
+  pointer-events: none;
+}
 .sks-hint {
   display: flex;
   align-items: flex-start;
@@ -471,36 +548,75 @@ window.__ModuleLoader__.load({
   list-style: none;
 }
 .sks-item { display: flex; min-width: 0; }
-.sks-card {
-  display: grid;
-  grid-template-columns: 23px minmax(0, 1fr) 18px;
-  align-items: start;
-  column-gap: 7px;
+.sks-card-wrap {
+  display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 92px;
-  margin: 0;
-  padding: 12px 11px 13px 10px;
   border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-1);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+.sks-item[data-pinned='true'] .sks-card-wrap {
+  border-color: color-mix(in srgb, var(--sks-brand) 38%, var(--dsw-alias-border-l1));
+}
+.sks-card-wrap:hover {
+  border-color: color-mix(in srgb, var(--sks-brand) 48%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--sks-brand) 5%, var(--dsw-alias-bg-layer-1));
+}
+.sks-card-wrap:focus-within { border-color: var(--sks-brand); }
+.sks-card {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 23px minmax(0, 1fr) 18px;
+  align-items: start;
+  column-gap: 7px;
+  min-width: 0;
+  min-height: 92px;
+  margin: 0;
+  padding: 12px 7px 13px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
 }
-.sks-card:not([aria-disabled='true']):hover {
-  border-color: color-mix(in srgb, var(--sks-brand) 48%, var(--dsw-alias-border-l1));
-  background: color-mix(in srgb, var(--sks-brand) 5%, var(--dsw-alias-bg-layer-1));
-}
-.sks-card:not([aria-disabled='true']):active { transform: translateY(1px); }
 .sks-card:focus-visible {
   outline: 2px solid var(--sks-brand);
-  outline-offset: 2px;
-  border-color: var(--sks-brand);
+  outline-offset: -2px;
+  border-radius: 12px 0 0 12px;
 }
+.sks-card:not([aria-disabled='true']):active { transform: translateY(1px); }
 .sks-card[aria-disabled='true'] { cursor: default; opacity: 0.58; }
+.sks-pin {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: center;
+  width: 34px;
+  margin: 0;
+  padding: 11px 4px 0 0;
+  border: 0;
+  border-left: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.sks-pin:hover {
+  background: color-mix(in srgb, var(--sks-brand) 8%, transparent);
+  color: var(--sks-brand);
+}
+.sks-pin[aria-pressed='true'] { color: var(--sks-brand); }
+.sks-pin[aria-busy='true'] { cursor: default; opacity: 0.45; }
+.sks-pin:focus-visible {
+  outline: 2px solid var(--sks-brand);
+  outline-offset: -2px;
+  border-radius: 0 12px 12px 0;
+}
 .sks-index {
   padding-top: 2px;
   color: var(--dsw-alias-label-secondary);
@@ -772,6 +888,65 @@ window.__ModuleLoader__.load({
   padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px));
 }
 .askp-heading { min-width: 0; max-width: 720px; }
+.askp-header-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.askp-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+.askp-sort-label { white-space: nowrap; }
+.askp-sort-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.askp-sort-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 28px;
+  max-width: 116px;
+  margin: 0;
+  padding: 0 24px 0 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.askp-sort-select:hover {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+}
+.askp-sort-select:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+.askp-sort-chevron {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: var(--dsw-alias-label-secondary);
+  pointer-events: none;
+}
 .askp-title {
   margin: 0;
   font-size: 20px;
@@ -964,6 +1139,32 @@ window.__ModuleLoader__.load({
   outline-offset: 0;
 }
 .askp-switch:disabled { cursor: default; }
+.askp-pin {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.askp-pin:hover {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-brand-primary);
+}
+.askp-pin[aria-pressed='true'] { color: var(--dsw-alias-brand-primary); }
+.askp-pin[aria-busy='true'] { cursor: default; opacity: 0.45; }
+.askp-pin:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 0;
+}
 .askp-switch:disabled .askp-switch-thumb { opacity: 0.6; }
 .askp-switch[aria-busy='true'] { opacity: 0.72; }
 .askp-switch-error {
@@ -1185,6 +1386,40 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function ChevronGlyph({ size = 12 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 20 20', fill: 'none',
+        'aria-hidden': 'true', focusable: 'false',
+      }, h('path', {
+        d: 'M5.5 7.5L10 12L14.5 7.5',
+        stroke: 'currentColor', strokeWidth: 1.55, strokeLinecap: 'round', strokeLinejoin: 'round',
+      }))
+    }
+
+    function StarGlyph({ size = 16, filled = false }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 20 20', fill: 'none',
+        'aria-hidden': 'true', focusable: 'false',
+      }, h('path', {
+        d: 'M10 2.75L12.28 7.37L17.38 8.11L13.69 11.7L14.56 16.78L10 14.38L5.44 16.78L6.31 11.7L2.62 8.11L7.72 7.37L10 2.75Z',
+        fill: filled ? 'currentColor' : 'none',
+        stroke: 'currentColor', strokeWidth: 1.45, strokeLinejoin: 'round',
+      }))
+    }
+
+    function PinButton({ t, name, pinned, pending, onClick, className }) {
+      const label = t(pinned ? 'pin.remove' : 'pin.add', { name })
+      return h('button', {
+        type: 'button',
+        className,
+        'aria-label': label,
+        'aria-pressed': pinned === true,
+        'aria-busy': pending === true ? 'true' : 'false',
+        title: label,
+        onClick,
+      }, h(StarGlyph, { size: 16, filled: pinned === true }))
+    }
+
     function ArrowGlyph({ size = 16 }) {
       return h('svg', {
         width: size, height: size, viewBox: '0 0 20 20', fill: 'none',
@@ -1270,6 +1505,76 @@ window.__ModuleLoader__.load({
         && Array.isArray(result.value.skills)
     }
 
+    function cleanPins(input) {
+      if (!Array.isArray(input)) return []
+      const seen = new Set()
+      const result = []
+      for (const item of input) {
+        if (typeof item !== 'string') continue
+        const name = item.trim()
+        if (name === '' || seen.has(name)) continue
+        seen.add(name)
+        result.push(name)
+      }
+      return result
+    }
+
+    function isSortMode(value) {
+      return SORT_OPTIONS.includes(value)
+    }
+
+    function loadSortPreference() {
+      try {
+        const stored = globalThis.localStorage?.getItem(SORT_STORAGE_KEY)
+        return isSortMode(stored) ? stored : 'default'
+      } catch {
+        return 'default'
+      }
+    }
+
+    function saveSortPreference(value) {
+      try {
+        globalThis.localStorage?.setItem(SORT_STORAGE_KEY, value)
+      } catch {
+        // Local storage can be unavailable in a hardened/sandboxed page; the
+        // choice still applies for the current mount through React state.
+      }
+    }
+
+    function useSortMode() {
+      const [sortMode, setSortMode] = useState(loadSortPreference)
+      const changeSortMode = useCallback((next) => {
+        const normalized = isSortMode(next) ? next : 'default'
+        setSortMode(normalized)
+        saveSortPreference(normalized)
+      }, [])
+      return [sortMode, changeSortMode]
+    }
+
+    function sortSkills(skills, pins, sortMode) {
+      const pinRank = new Map()
+      for (const name of pins) {
+        if (!pinRank.has(name)) pinRank.set(name, pinRank.size)
+      }
+      if (pinRank.size === 0 && sortMode === 'default') return skills
+
+      const pinned = []
+      const rest = []
+      for (const skill of skills) {
+        if (pinRank.has(skill.name)) pinned.push(skill)
+        else rest.push(skill)
+      }
+      if (sortMode === 'default') {
+        pinned.sort((a, b) => pinRank.get(a.name) - pinRank.get(b.name))
+      } else {
+        const direction = sortMode === 'name-desc' ? -1 : 1
+        const byName = (a, b) => direction * a.name.localeCompare(b.name)
+        pinned.sort(byName)
+        rest.sort(byName)
+      }
+      return pinned.concat(rest)
+    }
+
     function makeInvocationLine(name, draft) {
       const task = typeof draft === 'string' ? draft.trim() : ''
       return task === '' ? `/${name}` : `/${name} ${task}`
@@ -1318,7 +1623,7 @@ window.__ModuleLoader__.load({
     }
 
     function InitialCatalog() {
-      return { status: 'loading', skills: [], connected: true }
+      return { status: 'loading', skills: [], pins: [], connected: true }
     }
 
     function Skeleton({ t }) {
@@ -1349,33 +1654,56 @@ window.__ModuleLoader__.load({
         children ? h('div', { className: 'sks-actions' }, children) : null)
     }
 
-    function SkillCard({ skill, position, t, busy, invoking, onInvoke, hintId }) {
+    function SkillCard({
+      skill,
+      position,
+      t,
+      busy,
+      invoking,
+      pinned,
+      pinPending,
+      onInvoke,
+      onTogglePin,
+      hintId,
+    }) {
       const description = skill.description || skill.whenToUse || t('skill.noDescription')
-      return h('li', { className: 'sks-item' },
-        h('button', {
-          type: 'button',
-          className: 'sks-card',
-          'aria-disabled': busy ? 'true' : 'false',
-          'data-skill-name': skill.name,
-          'data-invoking': invoking ? 'true' : 'false',
-          'aria-describedby': hintId,
-          title: t('skill.invokeHint', { name: skill.name }),
-          onClick: () => onInvoke(skill),
-        },
-        h('span', { className: 'sks-index', 'aria-hidden': 'true' },
-          String(position + 1).padStart(2, '0')),
-        h('span', { className: 'sks-main' },
-          h('span', { className: 'sks-card-head' },
-            h('span', { className: 'sks-name' }, skill.name),
-            skill.modelInvocable === false
-              ? h('span', { className: 'sks-tag' }, t('badge.manualOnly'))
-              : null),
-          h('span', { className: 'sks-desc' }, description)),
-        h('span', {
-          className: 'sks-go',
-          'data-spin': invoking ? 'true' : 'false',
-          'aria-hidden': 'true',
-        }, invoking ? h(RefreshGlyph, { size: 14 }) : h(ArrowGlyph, { size: 16 }))))
+      return h('li', {
+        className: 'sks-item',
+        'data-pinned': pinned ? 'true' : 'false',
+      },
+        h('div', { className: 'sks-card-wrap' },
+          h('button', {
+            type: 'button',
+            className: 'sks-card',
+            'aria-disabled': busy ? 'true' : 'false',
+            'data-skill-name': skill.name,
+            'data-invoking': invoking ? 'true' : 'false',
+            'aria-describedby': hintId,
+            title: t('skill.invokeHint', { name: skill.name }),
+            onClick: () => onInvoke(skill),
+          },
+          h('span', { className: 'sks-index', 'aria-hidden': 'true' },
+            String(position + 1).padStart(2, '0')),
+          h('span', { className: 'sks-main' },
+            h('span', { className: 'sks-card-head' },
+              h('span', { className: 'sks-name' }, skill.name),
+              skill.modelInvocable === false
+                ? h('span', { className: 'sks-tag' }, t('badge.manualOnly'))
+                : null),
+            h('span', { className: 'sks-desc' }, description)),
+          h('span', {
+            className: 'sks-go',
+            'data-spin': invoking ? 'true' : 'false',
+            'aria-hidden': 'true',
+          }, invoking ? h(RefreshGlyph, { size: 14 }) : h(ArrowGlyph, { size: 16 }))),
+          h(PinButton, {
+            t,
+            name: skill.name,
+            pinned: pinned === true,
+            pending: pinPending === true,
+            className: 'sks-pin',
+            onClick: () => onTogglePin(skill),
+          })))
     }
 
     function SkillShelfPanel({
@@ -1386,6 +1714,7 @@ window.__ModuleLoader__.load({
       inputActions,
       useTabInfo,
       readCatalog,
+      setPin,
     }) {
       const headingId = useId()
       const hintId = useId()
@@ -1407,15 +1736,21 @@ window.__ModuleLoader__.load({
       const [invocation, setInvocation] = useState(null)
       const [feedback, setFeedback] = useState(null)
       const [isChecking, setIsChecking] = useState(true)
+      const [pinPending, setPinPending] = useState({})
+      const [sortMode, changeSortMode] = useSortMode()
 
       const pendingRef = useRef(false)
       const feedbackTimer = useRef(null)
       const readCatalogRef = useRef(readCatalog)
+      const setPinRef = useRef(setPin)
       const searchRef = useRef(null)
       const refreshRef = useRef(null)
       const queueRef = useRef(queue)
       const pendingSubmissionsRef = useRef(pendingSubmissions)
+      const pinPendingRef = useRef(new Set())
+      const pinControllersRef = useRef(new Set())
       readCatalogRef.current = readCatalog
+      setPinRef.current = setPin
       queueRef.current = queue
       pendingSubmissionsRef.current = pendingSubmissions
 
@@ -1449,6 +1784,8 @@ window.__ModuleLoader__.load({
 
       useEffect(() => () => {
         if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current)
+        for (const controller of pinControllersRef.current) controller.abort()
+        pinControllersRef.current.clear()
       }, [])
 
       useEffect(() => tab.actions.bindCommands({ refresh: reload }), [tab.actions, reload])
@@ -1466,7 +1803,7 @@ window.__ModuleLoader__.load({
         setIsChecking(true)
         setCatalog(previous => previous.status === 'ready'
           ? previous
-          : { status: 'loading', skills: previous.skills, connected: true })
+          : { ...previous, status: 'loading', connected: true })
 
         const load = async () => {
           while (!cancelled && !signal.aborted) {
@@ -1480,6 +1817,7 @@ window.__ModuleLoader__.load({
                 setCatalog({
                   status: 'ready',
                   skills: cleanSkills(result.value.skills),
+                  pins: cleanPins(result.value.pins),
                   connected: true,
                 })
                 continue
@@ -1597,17 +1935,13 @@ window.__ModuleLoader__.load({
       const total = catalog.skills.length
       const normalizedQuery = query.trim().toLowerCase()
       const rows = useMemo(() => {
-        if (normalizedQuery === '') {
-          return catalog.skills.map((skill, index) => ({ skill, index }))
-        }
-        const matches = []
-        for (let index = 0; index < catalog.skills.length; index += 1) {
-          const skill = catalog.skills[index]
-          const haystack = `${skill.name}\n${skill.description}\n${skill.whenToUse}`.toLowerCase()
-          if (haystack.includes(normalizedQuery)) matches.push({ skill, index })
-        }
-        return matches
-      }, [catalog.skills, normalizedQuery])
+        const filtered = normalizedQuery === ''
+          ? catalog.skills
+          : catalog.skills.filter(skill =>
+            `${skill.name}\n${skill.description}\n${skill.whenToUse}`
+              .toLowerCase().includes(normalizedQuery))
+        return sortSkills(filtered, catalog.pins, sortMode)
+      }, [catalog.skills, catalog.pins, normalizedQuery, sortMode])
 
       const queuedSkillName = useMemo(() => {
         for (const skill of catalog.skills) {
@@ -1640,6 +1974,47 @@ window.__ModuleLoader__.load({
       else if (draft.trim() !== '') hint = t('hint.draft')
       else if (attachmentCount > 0) hint = t('hint.attachments')
       else hint = t('hint.empty')
+
+      const togglePin = async (skill) => {
+        const name = skill.name
+        if (pinPendingRef.current.has(name)) return
+        const wantPinned = !catalog.pins.includes(name)
+        pinPendingRef.current.add(name)
+        setPinPending(previous => ({ ...previous, [name]: true }))
+        const controller = new AbortController()
+        pinControllersRef.current.add(controller)
+        try {
+          const result = await setPinRef.current({ name, pinned: wantPinned }, controller.signal)
+          if (controller.signal.aborted) return
+          if (result !== null && result !== undefined && result.ok === true
+            && result.value !== null && typeof result.value === 'object') {
+            setCatalog(previous => ({ ...previous, pins: cleanPins(result.value.pins) }))
+            return
+          }
+          const code = result !== null && result !== undefined && result.error
+            ? result.error.code
+            : ''
+          showFeedback({
+            tone: 'error',
+            text: t(code === 'available-skills/persist-failed' ? 'pin.errorSave' : 'pin.error'),
+          }, 5000)
+        } catch {
+          if (!controller.signal.aborted) {
+            showFeedback({ tone: 'error', text: t('pin.error') }, 5000)
+          }
+        } finally {
+          pinPendingRef.current.delete(name)
+          pinControllersRef.current.delete(controller)
+          if (!controller.signal.aborted) {
+            setPinPending(previous => {
+              if (previous[name] !== true) return previous
+              const next = { ...previous }
+              delete next[name]
+              return next
+            })
+          }
+        }
+      }
 
       const invoke = (skill) => {
         if (pendingRef.current) return
@@ -1742,14 +2117,17 @@ window.__ModuleLoader__.load({
         }, t('filterEmpty.clear')))
       } else {
         body = h('ul', { className: 'sks-grid', 'aria-label': t('list.label') },
-          rows.map(({ skill, index }) => h(SkillCard, {
+          rows.map((skill, position) => h(SkillCard, {
             key: skill.name,
             skill,
-            position: index,
+            position,
             t,
             busy,
             invoking: activeSkillName === skill.name,
+            pinned: catalog.pins.includes(skill.name),
+            pinPending: pinPending[skill.name] === true,
             onInvoke: invoke,
+            onTogglePin: togglePin,
             hintId,
           })))
       }
@@ -1807,6 +2185,19 @@ window.__ModuleLoader__.load({
                 title: t('search.clear'),
                 onClick: clearQuery,
               }, h(CloseGlyph, { size: 14 }))),
+            h('span', { className: 'sks-sort-wrap' },
+              h('select', {
+                className: 'sks-sort',
+                value: sortMode,
+                'aria-label': t('sort.label'),
+                title: t('sort.label'),
+                onChange: event => changeSortMode(event.currentTarget.value),
+              },
+              h('option', { value: 'default' }, t('sort.default')),
+              h('option', { value: 'name-asc' }, t('sort.nameAsc')),
+              h('option', { value: 'name-desc' }, t('sort.nameDesc'))),
+              h('span', { className: 'sks-sort-chevron', 'aria-hidden': 'true' },
+                h(ChevronGlyph, { size: 12 }))),
             h('button', {
               ref: refreshRef,
               type: 'button',
@@ -1831,7 +2222,16 @@ window.__ModuleLoader__.load({
       return t('toggle.error')
     }
 
-    function GlobalSkillCard({ skill, t, onToggle, pending, error }) {
+    function GlobalSkillCard({
+      skill,
+      t,
+      onToggle,
+      pending,
+      error,
+      pinned,
+      pinPending,
+      onTogglePin,
+    }) {
       const name = String(skill.name ?? '')
       const enabled = skill.enabled !== false
       const description = typeof skill.description === 'string' && skill.description.trim() !== ''
@@ -1870,6 +2270,7 @@ window.__ModuleLoader__.load({
         className: 'askp-row',
         'data-skill-name': name,
         'data-enabled': enabled ? 'true' : 'false',
+        'data-pinned': pinned ? 'true' : 'false',
       },
         h('div', { className: 'askp-row-identity' },
           h('h2', { className: 'askp-name' }, name),
@@ -1885,6 +2286,14 @@ window.__ModuleLoader__.load({
               h('span', { className: 'askp-meta-label' }, t('meta.provider')),
               h('span', { className: 'askp-provider' }, provider)))),
         h('div', { className: 'askp-row-control' },
+          h(PinButton, {
+            t,
+            name,
+            pinned: pinned === true,
+            pending: pinPending === true,
+            className: 'askp-pin',
+            onClick: () => onTogglePin(skill),
+          }),
           h('span', { className: 'askp-switch-state' }, t(enabled ? 'toggle.on' : 'toggle.off')),
           h('button', {
             type: 'button',
@@ -1902,26 +2311,36 @@ window.__ModuleLoader__.load({
           error ? h('span', { className: 'askp-switch-error', role: 'alert' }, error) : null))
     }
 
-    function GlobalSkillPanel({ t, readCatalog, setEnabled }) {
+    function GlobalSkillPanel({ t, readCatalog, setEnabled, setPin }) {
       const [catalog, setCatalog] = React.useState({
         status: 'loading',
         skills: [],
+        pins: [],
         complete: true,
         connected: true,
       })
       const [pending, setPending] = React.useState({})
       const [errors, setErrors] = React.useState({})
+      const [pinPending, setPinPending] = React.useState({})
+      const [sortMode, changeSortMode] = useSortMode()
       const readCatalogRef = React.useRef(readCatalog)
       readCatalogRef.current = readCatalog
       const setEnabledRef = React.useRef(setEnabled)
       setEnabledRef.current = setEnabled
+      const setPinRef = React.useRef(setPin)
+      setPinRef.current = setPin
       const pendingRef = React.useRef(new Set())
       const writesRef = React.useRef(new Map())
+      const pinPendingRef = React.useRef(new Set())
+      const pinWritesRef = React.useRef(new Map())
 
       React.useEffect(() => () => {
         for (const controller of writesRef.current.values()) controller.abort()
         writesRef.current.clear()
         pendingRef.current.clear()
+        for (const controller of pinWritesRef.current.values()) controller.abort()
+        pinWritesRef.current.clear()
+        pinPendingRef.current.clear()
       }, [])
 
       React.useEffect(() => {
@@ -1944,6 +2363,7 @@ window.__ModuleLoader__.load({
                     ...skill,
                     enabled: skill.enabled !== false,
                   })),
+                  pins: cleanPins(value.pins),
                   complete: value.complete !== false,
                   connected: true,
                 })
@@ -2031,10 +2451,76 @@ window.__ModuleLoader__.load({
         })()
       }
 
+      const onTogglePin = (skill) => {
+        const name = String(skill.name ?? '')
+        if (name === '' || pinPendingRef.current.has(name)) return
+
+        const nextPinned = !catalog.pins.includes(name)
+        pinPendingRef.current.add(name)
+        setPinPending(previous => ({ ...previous, [name]: true }))
+        setErrors(previous => {
+          if (previous[name] === undefined) return previous
+          const next = { ...previous }
+          delete next[name]
+          return next
+        })
+
+        const controller = new AbortController()
+        pinWritesRef.current.set(name, controller)
+        void (async () => {
+          try {
+            const result = await setPinRef.current(
+              { name, pinned: nextPinned },
+              controller.signal,
+            )
+            if (controller.signal.aborted) return
+            if (result && result.ok === true) {
+              setCatalog(previous => {
+                const pins = result.value && Array.isArray(result.value.pins)
+                  ? cleanPins(result.value.pins)
+                  : nextPinned
+                    ? [name, ...previous.pins.filter(item => item !== name)]
+                    : previous.pins.filter(item => item !== name)
+                return previous.status === 'ready' ? { ...previous, pins } : previous
+              })
+            } else {
+              const code = result && result.ok === false && result.error
+                && typeof result.error.code === 'string'
+                ? result.error.code
+                : ''
+              setErrors(previous => ({
+                ...previous,
+                [name]: t(code === 'available-skills/persist-failed'
+                  ? 'pin.errorSave'
+                  : 'pin.error'),
+              }))
+            }
+          } catch {
+            if (controller.signal.aborted) return
+            setErrors(previous => ({ ...previous, [name]: t('pin.error') }))
+          } finally {
+            if (pinWritesRef.current.get(name) === controller) pinWritesRef.current.delete(name)
+            pinPendingRef.current.delete(name)
+            if (!controller.signal.aborted) {
+              setPinPending(previous => {
+                if (previous[name] !== true) return previous
+                const next = { ...previous }
+                delete next[name]
+                return next
+              })
+            }
+          }
+        })()
+      }
+
       const count = catalog.skills.length
       const enabledCount = catalog.skills.reduce(
         (total, skill) => total + (skill.enabled !== false ? 1 : 0),
         0,
+      )
+      const orderedSkills = useMemo(
+        () => sortSkills(catalog.skills, catalog.pins, sortMode),
+        [catalog.skills, catalog.pins, sortMode],
       )
       let summaryText = t('status.loading')
       let summaryTone = 'idle'
@@ -2094,7 +2580,7 @@ window.__ModuleLoader__.load({
           h('p', { className: 'askp-empty-body' }, t('empty.body')))
       } else {
         body = h('ul', { className: 'askp-catalog', 'aria-label': t('list.label') },
-          catalog.skills.map((skill, index) => {
+          orderedSkills.map((skill, index) => {
             const name = String(skill.name ?? index)
             return h(GlobalSkillCard, {
               key: name,
@@ -2103,6 +2589,9 @@ window.__ModuleLoader__.load({
               onToggle,
               pending: pending[name] === true,
               error: errors[name] ?? '',
+              pinned: catalog.pins.includes(name),
+              pinPending: pinPending[name] === true,
+              onTogglePin,
             })
           }))
       }
@@ -2120,15 +2609,30 @@ window.__ModuleLoader__.load({
             h('div', { className: 'askp-heading' },
               h('h1', { id: 'available-skills-page-title', className: 'askp-title' }, t('page.title')),
               h('p', { className: 'askp-subtitle' }, t('page.subtitle'))),
-            h('div', {
-              className: 'askp-summary',
-              role: 'status',
-              'aria-live': 'polite',
-              'aria-atomic': 'true',
-              'data-testid': 'available-skills-count',
-            },
-            h('span', { className: 'askp-summary-dot', 'data-tone': summaryTone, 'aria-hidden': 'true' }),
-            h('span', { className: 'askp-summary-text' }, summaryText))),
+            h('div', { className: 'askp-header-actions' },
+              h('label', { className: 'askp-sort' },
+                h('span', { className: 'askp-sort-label' }, t('sort.label')),
+                h('span', { className: 'askp-sort-wrap' },
+                  h('select', {
+                    className: 'askp-sort-select',
+                    value: sortMode,
+                    'aria-label': t('sort.label'),
+                    onChange: event => changeSortMode(event.currentTarget.value),
+                  },
+                  h('option', { value: 'default' }, t('sort.default')),
+                  h('option', { value: 'name-asc' }, t('sort.nameAsc')),
+                  h('option', { value: 'name-desc' }, t('sort.nameDesc'))),
+                  h('span', { className: 'askp-sort-chevron', 'aria-hidden': 'true' },
+                    h(ChevronGlyph, { size: 12 })))),
+              h('div', {
+                className: 'askp-summary',
+                role: 'status',
+                'aria-live': 'polite',
+                'aria-atomic': 'true',
+                'data-testid': 'available-skills-count',
+              },
+              h('span', { className: 'askp-summary-dot', 'data-tone': summaryTone, 'aria-hidden': 'true' }),
+              h('span', { className: 'askp-summary-text' }, summaryText)))),
           banners.length === 0 ? null : h('div', { className: 'askp-banners' }, banners),
           body,
           catalog.status === 'ready'
@@ -2187,6 +2691,9 @@ window.__ModuleLoader__.load({
           ctx.sidebarRight.openTab(KIND)
         }
 
+        const setPin = (request, signal) =>
+          ctx.connection.rpc.call(GLOBAL_CHANNEL, 'pin', request, signal)
+
         ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab',
           key: DEFINITION_ID,
@@ -2194,6 +2701,7 @@ window.__ModuleLoader__.load({
           inject: sessionId => ({
             readCatalog: (request, signal) =>
               ctx.connection.rpc.call(CHANNEL, 'list', { sessionId, ...request }, signal),
+            setPin,
           }),
         }, SkillShelfPanel))
 
@@ -2220,6 +2728,7 @@ window.__ModuleLoader__.load({
               ctx.connection.rpc.call(GLOBAL_CHANNEL, 'read', request, signal),
             setEnabled: (request, signal) =>
               ctx.connection.rpc.call(GLOBAL_CHANNEL, 'set', request, signal),
+            setPin,
           }),
         }, GlobalSkillPanel))
 
