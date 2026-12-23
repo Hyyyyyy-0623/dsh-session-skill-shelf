@@ -141,4 +141,10 @@ assert.equal(header.locale, 'sessionSkillShelf')
 header.inject().openShelf()
 assert.deepEqual(openedTabs, ['session-skill-shelf'])
 
+// The global page must use its own stylesheet, not the session shelf sheet.
+assert.match(
+  clientSource,
+  /'data-available-skills-styles': 'true' \}, GLOBAL_CSS\)/,
+)
+
 console.log('client shape tests: two locales, five slots, both RPCs, session picker and header entry OK')

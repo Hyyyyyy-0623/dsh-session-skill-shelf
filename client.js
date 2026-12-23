@@ -2112,7 +2112,7 @@ window.__ModuleLoader__.load({
         'aria-busy': catalog.status === 'loading' ? 'true' : 'false',
         'data-testid': 'available-skills-page',
       },
-      h('style', { 'data-available-skills-styles': 'true' }, CSS),
+      h('style', { 'data-available-skills-styles': 'true' }, GLOBAL_CSS),
       h('div', { className: 'askp-scroll' },
         h('div', { className: 'askp-content' },
           h('header', { className: 'askp-header' },
