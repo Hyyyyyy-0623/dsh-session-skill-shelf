@@ -1,31 +1,57 @@
-# Session skill shelf
+# 会话技能架
 
-“会话技能架”为 DSH 的每个会话增加一个专属技能侧栏。它不是全局技能清单：列表按当前会话的工作区与 preset 解析，只显示此刻可由用户手动调用的 skill。
+一个 DeepSeek Harness（DSH）插件，把 **全局 Skill 管理** 和 **会话内 Skill 调用** 整合在同一个包里。
+
+从 v1.1.0 起，本插件同时提供原来「可用 Skill」插件的全局目录与启停开关，以及「会话技能架」的会话内一键调用。安装这一个插件即可，不再需要单独安装旧的「可用 Skill」插件。
+
+## 两个互补视图
+
+### 左侧栏「可用 Skill」：全局目录与开关
+
+- 打开 DSH 左侧栏的 **可用 Skill**，查看全局 Skill 目录。
+- 每个 Skill 显示名称、说明、来源、提供方，以及可用的调用方式（模型自动触发、手动 `/名称`，或两者）。
+- 每行有启用开关，状态会立即生效并保存到本机。停用后，模型自动加载、`skill` 工具和 `/名称` 调用都看不到该 Skill；重新启用即恢复。
+- 页面通过 `skills/change` 实时同步目录；连接中断时会自动重试。
+- 这是全局目录，不绑定当前会话。依赖某个工作区 / preset 的 Skill 在会话技能架中按当前会话解析。
+
+### 会话标题旁「技能」：当前会话技能架
+
+- 在已开始的会话标题旁点击 **技能**；也可以在右侧栏引导页点击 **技能** 卡片。
+- 「会话技能」标签按当前会话的工作区与 preset 读取可手动调用的 Skill，支持搜索、刷新、实时更新和「仅手动」标记。
+- 点击任意 Skill 即向当前对话发送 `/skill-name`，开始对应功能。输入框里的纯文本草稿或附件会一并发送。
+- 提交被接受后输入框正常清空；如果 DSH 拒绝或未能提交，输入区会保留调用草稿，技能架会说明状态。
+- 当会话正在运行时，提交成功的调用可能进入队列；技能架会显示排队状态，并在排队期间阻止重复点击。
+- 如果输入框含有 `@` 结构化引用，插件不会把它悄悄降级成纯文本：提示会要求先发送或移除引用，再点击 Skill。
 
 ## 安装
 
-需要 DSH `0.3.0-rc.4` 或兼容的 `0.3.x` 版本。在 DSH 的 Plugins（插件）页面选择 **Add plugin**，然后选择本仓库目录即可安装；安装后在会话标题旁会出现 **技能** 入口。
+需要 DSH `0.3.0-rc.4` 或兼容的 `0.3.x` 版本。在 DSH 的 Plugins（插件）页面选择 **Add plugin**，输入本仓库地址或选择本仓库目录：
 
-## 使用
+```text
+https://github.com/Hyyyyyy-0623/dsh-session-skill-shelf
+```
 
-1. 打开任意已开始的会话，点击标题旁的 **技能** 按钮；也可以在现有右侧栏的引导页点击 **技能** 卡片。
-2. 在“会话技能”标签中查看当前可用的 skill，使用搜索框筛选名称或说明，右上角按钮可随时刷新。
-3. 点击任意 skill 即可开始：DSH 会在**当前会话**中发送 `/skill-name`。如果输入框里已有纯文本草稿或附件，它们会作为任务内容一起发送。提交被接受后输入框会正常清空；如果 DSH 拒绝或未能提交，输入区会保留调用草稿，卡片上的提示也会说明情况。
-4. 如果输入框含有 `@` 结构化引用，插件不会把它悄悄降级成纯文本：提示会要求先发送或移除引用，再点击 skill。附件本身会原样随消息发送。
-5. 当会话正在运行时，提交成功的调用会进入队列；侧栏会显示排队状态，并在排队期间阻止重复点击。带“仅手动”标记的 skill 只能通过用户调用，这个入口正是为它准备的快捷通道。
-
-调用走 DSH 原生的 `/skill-name` 用户调用路径，由 `dsh-tool-skill` 在该轮中加载 skill 正文，不依赖模型先调用工具。只有成功发送的用户消息才会进入会话日志，因此刷新、恢复或重新打开会话后，调用仍可重建。
+安装后，会话标题旁会出现 **技能** 入口，左侧栏会出现 **可用 Skill** 入口。
 
 ## 数据与边界
 
-- 目录通过宿主 `sessionSkillCatalog.list` 读取，与 DSH 内置的 `/` 技能菜单使用同一会话事实来源。
-- 浏览器只收到名称、说明、用途提示与是否可由模型自动调用，不收到 skill 正文或本地路径。
-- 首次读取后使用长轮询：`skills/change`、会话选择新 preset 或工作区根变更会立即让目录重新读取；另有 12 秒兜底重读。连接中断时保留上次目录，但禁止继续点击并自动重试。
-- 输入处于发送中、正在确认提交、已有调用排队或该 skill 已从最新目录移除时，不会发起调用。
-- 插件只添加文字与图标，不请求新权限、不保存凭据、不写入技能文件。
+- 全局目录来自 DSH 的 Skill 注册表；浏览器只收到名称、说明、来源、提供方和调用方式，不收到 Skill 正文或本地路径。
+- 会话目录通过宿主 `sessionSkillCatalog.list` 读取，与 DSH 内置的 `/` 技能菜单使用同一会话事实来源。
+- 目录读取使用长轮询：`skills/change`、会话切换 preset、工作区根目录变更会让目录立即重读，另有 12 秒兜底重读。连接中断时保留上次目录，同时禁止在会话技能架中继续点击并自动重试。
+- 输入处于发送中、正在确认提交、已有调用排队或该 Skill 已从最新目录移除时，会话技能架不会发起调用。
+- 全局目录读取和开关变更只允许 DSH owner 调用。
+- 开关状态保存在本机：`$DSH_HOME/data/dsh-local-view-686f02c5-827f-428a-b5cb-c3034800b053/disabled-skills.json`；未设置 `DSH_HOME` 时使用 `~/.dsh`。写入失败时开关不会假装成功。
+- 停用只影响后续的模型加载、`skill` 工具读取和 `/名称` 调用，不会从已经加载该 Skill 的旧对话中删除既有指令。
+- DSH `0.3.0-rc.4` 没有单 Skill 启用 API，所以全局开关通过可逆地包装 `SkillRegistry` 的 `snapshot` / `get` 读取实现；卸载插件时会恢复原始方法。
+- 插件不保存凭据，也不写入 Skill 文件。卸载插件会撤下两个视图与入口；已保存的停用名单保留在本机数据目录中。
 
 ## English
 
-Adds a session-scoped Skills tab. Open it from the **Skills** button beside a started session title or from the **Skills** card on the right-sidebar guide. It lists the manually invocable skills resolved for that conversation’s workspace and preset, with filtering and refresh. Clicking a skill sends `/skill-name` in the current conversation, carrying a plain-text composer draft or any attachments along. The view reflects submission progress and queued invocations; a rejected or failed submission keeps the draft in the composer. It refuses to flatten structured `@` references and asks you to send or remove them first. “Manual only” marks skills that the model cannot load by itself. The browser receives summary metadata only, never skill bodies or local paths.
+One DSH plugin combining two complementary skill views:
 
-Requires DSH `0.3.0-rc.4` or a compatible `0.3.x` release. In DSH, open Plugins → **Add plugin** and select this repository directory. After installation, a **Skills** entry appears beside a started session title.
+- **Available skills** in the left sidebar: a global catalog with names, descriptions, sources, providers, invocation modes, and a persistent enable switch per skill. Disabling a skill blocks model loading, the skill tool, and `/name` invocation.
+- **Skills** beside a started session title (also reachable from the right-sidebar guide): a session-scoped shelf resolved for that conversation's workspace and preset. Clicking a skill sends `/skill-name` in the current conversation, carrying a plain-text composer draft or attachments along. Submission, queue, and failure states are reflected; structured `@` references are never silently flattened.
+
+Version 1.1.0 merges the former **Available skills** plugin into this one. A single installation is sufficient.
+
+Requires DSH `0.3.0-rc.4` or a compatible `0.3.x` release. Install it from the Plugins page → **Add plugin** using this repository URL or directory.

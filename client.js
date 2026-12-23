@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     const KIND = 'session-skill-shelf'
     const DEFINITION_ID = '@local/dsh-session-skill-shelf'
     const CHANNEL = '/dsh-session-skill-shelf'
+    const GLOBAL_NS = 'skillsHubGlobal'
+    const GLOBAL_CHANNEL = '/dsh-skill-hub-global'
+    const GLOBAL_PANEL_ID = 'skills-hub-global'
     const RETRY_MS = 1500
     const CONFIRM_FALLBACK_MS = 3000
     const QUEUE_SETTLE_MS = 300
@@ -120,6 +123,104 @@ window.__ModuleLoader__.load({
       'list.label': 'Skills available to this conversation',
       'refreshing': 'Refreshing the skill catalog…',
     }
+
+    const GLOBAL_ZH = {
+      'panel.label': '可用 Skill',
+      'page.title': '可用 Skill',
+      'page.subtitle': '查看 DSH 当前可用的 Skill，并启用或停用它。切换后立即生效，目录变化会自动同步。',
+      'page.footnote': '开关会立即影响模型自动加载、skill 工具与 /名称 调用；状态保存在本机，重载后保留。',
+      'status.loading': '正在读取 Skill…',
+      'status.ready': '已启用 {enabled} / {count} 个 Skill',
+      'status.retrying': '正在重试…',
+      'notice.incomplete': '部分 Skill 来源暂时不可用，当前列表可能不完整。',
+      'notice.reconnecting': '与 DSH 的连接暂时中断，正在自动重试。',
+      'error.title': '暂时无法读取 Skill 列表',
+      'error.body': '与 DSH 的连接没有就绪。页面会自动重试，无需刷新。',
+      'empty.title': '暂无可用 Skill',
+      'empty.body': '安装或启用 Skill 后，它们会自动出现在这里，无需刷新。',
+      'list.label': '可用 Skill 列表',
+      'meta.source': '来源',
+      'meta.provider': '提供方',
+      'invoke.auto': '自动触发',
+      'invoke.manual': '手动 /{name}',
+      'invoke.none': '未开放调用',
+      'invoke.autoHint': '任务与用途说明匹配时，由模型自动加载。',
+      'invoke.manualHint': '在输入框输入 /{name} 手动调用。',
+      'invoke.noneHint': '当前不能由模型触发，也不能通过 /名称 调用。',
+      'toggle.label': '切换 {name} 的启用状态',
+      'toggle.on': '已启用',
+      'toggle.off': '已停用',
+      'toggle.hintOn': '停用后，模型自动加载、skill 工具与 /名称 调用都将不可用。',
+      'toggle.hintOff': '重新启用后，此 Skill 将恢复可用。',
+      'toggle.error': '切换失败，请重试。',
+      'toggle.errorMissing': '该 Skill 已不存在，正在同步最新列表。',
+      'toggle.errorSave': '无法保存开关状态，请重试。',
+      'toggle.errorForbidden': '仅 DSH 所有者可以更改 Skill 开关。',
+      'toggle.errorInvalid': '开关请求无效，请重试。',
+      'skill.noDescription': '暂无用途说明',
+      'source.bundled': '内置',
+      'source.user-dsh': '用户 DSH 目录',
+      'source.user-agents': '用户 Agents 目录',
+      'source.custom': '自定义目录',
+      'source.runtime': '运行时注册',
+      'source.project-dsh': '项目 .dsh 目录',
+      'source.project-agents': '项目 .agents 目录',
+      'source.unknown': '未知来源',
+    }
+
+    const GLOBAL_EN = {
+      'panel.label': 'Available skills',
+      'page.title': 'Available skills',
+      'page.subtitle': 'Browse the skills available to DSH and enable or disable them. Changes take effect immediately, and the catalog stays in sync.',
+      'page.footnote': 'Switches immediately affect model loading, the skill tool, and /name invocation. States are saved on this machine and persist across reloads.',
+      'status.loading': 'Reading skills…',
+      'status.ready': 'Live · {enabled} of {count} enabled',
+      'status.retrying': 'Retrying…',
+      'notice.incomplete': 'Some skill sources are unavailable right now, so this list may be incomplete.',
+      'notice.reconnecting': 'The connection to DSH was interrupted. Retrying automatically.',
+      'error.title': 'Skill list is unavailable right now',
+      'error.body': 'The connection to DSH is not ready. This page retries automatically; no refresh is needed.',
+      'empty.title': 'No skills available',
+      'empty.body': 'Installed or enabled skills will appear here automatically, with no refresh needed.',
+      'list.label': 'Available skills',
+      'meta.source': 'Source',
+      'meta.provider': 'Provider',
+      'invoke.auto': 'Auto-triggered',
+      'invoke.manual': 'Manual /{name}',
+      'invoke.none': 'Not invocable',
+      'invoke.autoHint': 'The model may load this skill automatically when the task matches its description.',
+      'invoke.manualHint': 'Type /{name} in the composer to invoke it manually.',
+      'invoke.noneHint': 'This skill cannot currently be triggered by the model or invoked with /name.',
+      'toggle.label': 'Toggle {name}',
+      'toggle.on': 'Enabled',
+      'toggle.off': 'Disabled',
+      'toggle.hintOn': 'When disabled, model loading, the skill tool, and /name invocation are unavailable.',
+      'toggle.hintOff': 'Enable to restore this skill.',
+      'toggle.error': 'Could not change the switch. Try again.',
+      'toggle.errorMissing': 'This skill no longer exists. Refreshing the list.',
+      'toggle.errorSave': 'Could not save the switch state. Try again.',
+      'toggle.errorForbidden': 'Only the DSH owner can change skill switches.',
+      'toggle.errorInvalid': 'The switch request was invalid. Try again.',
+      'skill.noDescription': 'No description provided.',
+      'source.bundled': 'Bundled',
+      'source.user-dsh': 'User DSH folder',
+      'source.user-agents': 'Agents user folder',
+      'source.custom': 'Custom folder',
+      'source.runtime': 'Runtime',
+      'source.project-dsh': 'Project .dsh folder',
+      'source.project-agents': 'Project .agents folder',
+      'source.unknown': 'Unknown source',
+    }
+
+    const KNOWN_SOURCES = new Set([
+      'bundled',
+      'user-dsh',
+      'user-agents',
+      'custom',
+      'runtime',
+      'project-dsh',
+      'project-agents',
+    ])
 
     const CSS = `
 .sks-root {
@@ -627,6 +728,402 @@ window.__ModuleLoader__.load({
 @keyframes sks-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 `
 
+    const GLOBAL_CSS = `
+.askp-page, .askp-page * { box-sizing: border-box; }
+.askp-page {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.askp-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  --dsh-scrollbar-width: 9px;
+  --dsh-scrollbar-thumb-border: 2px;
+}
+.askp-content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(960px + 2 * clamp(24px, 4vw, 48px));
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 0 clamp(24px, 4vw, 48px) 40px;
+}
+.askp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: 28px;
+  margin-bottom: 24px;
+}
+[data-platform='darwin'] .askp-header {
+  padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px));
+}
+.askp-heading { min-width: 0; max-width: 720px; }
+.askp-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.askp-subtitle {
+  margin: 6px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 21px;
+}
+.askp-summary {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+.askp-summary-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-idle-primary);
+}
+.askp-summary-dot[data-tone='ready'] { background: var(--dsw-alias-state-success-primary); }
+.askp-summary-dot[data-tone='warn'] { background: var(--dsw-alias-state-warn-primary); }
+.askp-summary-text { white-space: nowrap; }
+.askp-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.askp-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, var(--dsw-alias-border-l1));
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.askp-banner-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--dsw-alias-state-warn-primary);
+}
+.askp-catalog {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.askp-row {
+  display: grid;
+  grid-template-columns: minmax(188px, 0.6fr) minmax(0, 1.4fr) auto;
+  gap: 20px 28px;
+  padding: 16px 20px;
+}
+.askp-row + .askp-row { border-top: 0.5px solid var(--dsw-alias-border-l1); }
+.askp-row-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.askp-row-detail { min-width: 0; }
+.askp-name {
+  margin: 0;
+  padding-top: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.askp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.askp-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 1px 8px;
+  border: 0.5px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.askp-badge-auto {
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-l1);
+}
+.askp-badge-manual {
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 25%, transparent);
+}
+.askp-badge-none {
+  color: var(--dsw-alias-state-warn-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 25%, transparent);
+}
+.askp-row-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 100px;
+  padding-top: 1px;
+}
+.askp-switch-state {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.askp-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.askp-switch-track {
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.askp-switch[aria-checked='true'] .askp-switch-track {
+  background: var(--dsw-alias-brand-primary);
+  border-color: var(--dsw-alias-brand-primary);
+}
+.askp-switch-thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-secondary);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.askp-switch[aria-checked='true'] .askp-switch-thumb {
+  background: var(--dsw-alias-bg-base);
+  transform: translateX(14px);
+}
+@media (hover: hover) {
+  .askp-switch:not(:disabled):hover .askp-switch-track { border-color: var(--dsw-alias-brand-primary); }
+}
+.askp-switch:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 0;
+}
+.askp-switch:disabled { cursor: default; }
+.askp-switch:disabled .askp-switch-thumb { opacity: 0.6; }
+.askp-switch[aria-busy='true'] { opacity: 0.72; }
+.askp-switch-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.askp-row[data-enabled='false'] .askp-name { color: var(--dsw-alias-label-secondary); }
+.askp-description {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.askp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+.askp-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.askp-meta-label { color: var(--dsw-alias-label-secondary); }
+.askp-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2);
+  white-space: nowrap;
+}
+.askp-meta-dot {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--dsw-alias-border-l2);
+}
+.askp-provider {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.askp-skeleton {
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.askp-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(188px, 0.62fr) minmax(0, 1.38fr);
+  gap: 20px 28px;
+  padding: 18px 20px;
+}
+.askp-skeleton-row + .askp-skeleton-row { border-top: 0.5px solid var(--dsw-alias-border-l1); }
+.askp-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.askp-skeleton-line {
+  display: block;
+  align-self: flex-start;
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.askp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+  padding: 58px 24px 62px;
+  border: 0.5px dashed var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-layer-1);
+  text-align: center;
+}
+.askp-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+}
+.askp-empty-error .askp-empty-icon {
+  color: var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 11%, transparent);
+}
+.askp-empty-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.askp-empty-body {
+  max-width: 420px;
+  margin: 6px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 21px;
+}
+.askp-footnote {
+  margin-top: 22px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+@media (max-width: 767px) {
+  .askp-content { padding-inline: 20px; padding-bottom: 28px; }
+}
+@media (max-width: 720px) {
+  .askp-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 14px;
+    padding: 14px 16px;
+  }
+  .askp-row-control {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+  .askp-row-detail {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .askp-skeleton-row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 16px; }
+  .askp-row-identity { gap: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .askp-skeleton-line { animation: askp-skeleton-pulse 1.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .askp-switch-track,
+  .askp-switch-thumb { transition: none; }
+}
+@keyframes askp-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}`
+
     function SkillsGlyph({ size = 18, className }) {
       return h('svg', {
         width: size,
@@ -709,9 +1206,9 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function NoticeGlyph({ size = 15 }) {
+    function NoticeGlyph({ size = 15, className }) {
       return h('svg', {
-        width: size, height: size, viewBox: '0 0 20 20', fill: 'none',
+        width: size, height: size, viewBox: '0 0 20 20', fill: 'none', className,
         'aria-hidden': 'true', focusable: 'false',
       },
       h('path', { d: 'M10 3.1L17.2 15.3C17.5 15.9 17.1 16.7 16.4 16.7H3.6C2.9 16.7 2.5 15.9 2.8 15.3L10 3.1Z', stroke: 'currentColor', strokeWidth: 1.45, strokeLinejoin: 'round' }),
@@ -1323,6 +1820,321 @@ window.__ModuleLoader__.load({
         h('footer', { className: 'sks-footer' }, t('footer.note'))))
     }
 
+    function toggleErrorMessage(t, code) {
+      if (code === 'available-skills/not-found') return t('toggle.errorMissing')
+      if (code === 'available-skills/persist-failed') return t('toggle.errorSave')
+      if (code === 'available-skills/forbidden') return t('toggle.errorForbidden')
+      if (code === 'available-skills/bad-request') return t('toggle.errorInvalid')
+      return t('toggle.error')
+    }
+
+    function GlobalSkillCard({ skill, t, onToggle, pending, error }) {
+      const name = String(skill.name ?? '')
+      const enabled = skill.enabled !== false
+      const description = typeof skill.description === 'string' && skill.description.trim() !== ''
+        ? skill.description.trim()
+        : t('skill.noDescription')
+      const provider = typeof skill.provider === 'string' ? skill.provider : ''
+      const source = typeof skill.source === 'string' ? skill.source : ''
+      const sourceLabel = source === ''
+        ? t('source.unknown')
+        : KNOWN_SOURCES.has(source) ? t('source.' + source) : source
+
+      const badges = []
+      if (skill.modelInvocable === true) {
+        badges.push(h('span', {
+          key: 'auto',
+          className: 'askp-badge askp-badge-auto',
+          title: t('invoke.autoHint'),
+        }, t('invoke.auto')))
+      }
+      if (skill.userInvocable === true) {
+        badges.push(h('span', {
+          key: 'manual',
+          className: 'askp-badge askp-badge-manual',
+          title: t('invoke.manualHint', { name }),
+        }, t('invoke.manual', { name })))
+      }
+      if (badges.length === 0) {
+        badges.push(h('span', {
+          key: 'none',
+          className: 'askp-badge askp-badge-none',
+          title: t('invoke.noneHint'),
+        }, t('invoke.none')))
+      }
+
+      return h('li', {
+        className: 'askp-row',
+        'data-skill-name': name,
+        'data-enabled': enabled ? 'true' : 'false',
+      },
+        h('div', { className: 'askp-row-identity' },
+          h('h2', { className: 'askp-name' }, name),
+          h('div', { className: 'askp-badges' }, badges)),
+        h('div', { className: 'askp-row-detail' },
+          h('p', { className: 'askp-description' }, description),
+          h('div', { className: 'askp-meta' },
+            h('span', { className: 'askp-meta-item' },
+              h('span', { className: 'askp-meta-label' }, t('meta.source')),
+              h('span', { className: 'askp-source' }, sourceLabel)),
+            provider === '' ? null : h('span', { className: 'askp-meta-dot', 'aria-hidden': 'true' }),
+            provider === '' ? null : h('span', { className: 'askp-meta-item' },
+              h('span', { className: 'askp-meta-label' }, t('meta.provider')),
+              h('span', { className: 'askp-provider' }, provider)))),
+        h('div', { className: 'askp-row-control' },
+          h('span', { className: 'askp-switch-state' }, t(enabled ? 'toggle.on' : 'toggle.off')),
+          h('button', {
+            type: 'button',
+            role: 'switch',
+            className: 'askp-switch',
+            'aria-checked': enabled,
+            'aria-label': t('toggle.label', { name }),
+            'aria-busy': pending ? 'true' : 'false',
+            title: t(enabled ? 'toggle.hintOn' : 'toggle.hintOff'),
+            disabled: pending === true,
+            'data-skill-name': name,
+            onClick: () => { onToggle(skill) },
+          }, h('span', { className: 'askp-switch-track' },
+            h('span', { className: 'askp-switch-thumb', 'aria-hidden': 'true' }))),
+          error ? h('span', { className: 'askp-switch-error', role: 'alert' }, error) : null))
+    }
+
+    function GlobalSkillPanel({ t, readCatalog, setEnabled }) {
+      const [catalog, setCatalog] = React.useState({
+        status: 'loading',
+        skills: [],
+        complete: true,
+        connected: true,
+      })
+      const [pending, setPending] = React.useState({})
+      const [errors, setErrors] = React.useState({})
+      const readCatalogRef = React.useRef(readCatalog)
+      readCatalogRef.current = readCatalog
+      const setEnabledRef = React.useRef(setEnabled)
+      setEnabledRef.current = setEnabled
+      const pendingRef = React.useRef(new Set())
+      const writesRef = React.useRef(new Map())
+
+      React.useEffect(() => () => {
+        for (const controller of writesRef.current.values()) controller.abort()
+        writesRef.current.clear()
+        pendingRef.current.clear()
+      }, [])
+
+      React.useEffect(() => {
+        const controller = new AbortController()
+        let cancelled = false
+        let revision
+
+        const load = async () => {
+          while (!controller.signal.aborted && !cancelled) {
+            try {
+              const request = revision === undefined ? {} : { since: revision }
+              const result = await readCatalogRef.current(request, controller.signal)
+              if (controller.signal.aborted || cancelled) return
+              if (result !== null && result !== undefined && result.ok === true
+                && result.value !== null && typeof result.value === 'object'
+                && Array.isArray(result.value.skills)) {
+                const value = result.value
+                revision = value.revision
+                setCatalog({
+                  status: 'ready',
+                  skills: value.skills.map(skill => ({
+                    ...skill,
+                    enabled: skill.enabled !== false,
+                  })),
+                  complete: value.complete !== false,
+                  connected: true,
+                })
+                continue
+              }
+              const detail = result && result.ok === false && result.error
+                ? result.error.message
+                : 'catalog read failed'
+              throw new Error(detail)
+            } catch (error) {
+              if (controller.signal.aborted || cancelled) return
+              setCatalog(previous => ({
+                ...previous,
+                status: previous.status === 'ready' ? 'ready' : 'error',
+                connected: false,
+              }))
+              // Reconnect with a fresh snapshot instead of resuming an old wait.
+              revision = undefined
+              await pause(1500, controller.signal)
+            }
+          }
+        }
+
+        void load()
+        return () => {
+          cancelled = true
+          controller.abort()
+        }
+      }, [])
+
+      const onToggle = (skill) => {
+        const name = String(skill.name ?? '')
+        if (name === '' || pendingRef.current.has(name)) return
+
+        const nextEnabled = skill.enabled === false
+        pendingRef.current.add(name)
+        setPending(previous => ({ ...previous, [name]: true }))
+        setErrors(previous => {
+          if (previous[name] === undefined) return previous
+          const next = { ...previous }
+          delete next[name]
+          return next
+        })
+
+        const controller = new AbortController()
+        writesRef.current.set(name, controller)
+        void (async () => {
+          try {
+            const result = await setEnabledRef.current({ name, enabled: nextEnabled }, controller.signal)
+            if (controller.signal.aborted) return
+            if (result && result.ok === true) {
+              const committed = result.value && typeof result.value.enabled === 'boolean'
+                ? result.value.enabled
+                : nextEnabled
+              setCatalog(previous => previous.status === 'ready'
+                ? {
+                    ...previous,
+                    skills: previous.skills.map(item => item.name === name
+                      ? { ...item, enabled: committed }
+                      : item),
+                  }
+                : previous)
+            } else {
+              const code = result && result.ok === false && result.error
+                && typeof result.error.code === 'string'
+                ? result.error.code
+                : ''
+              setErrors(previous => ({ ...previous, [name]: toggleErrorMessage(t, code) }))
+            }
+          } catch (error) {
+            if (controller.signal.aborted) return
+            setErrors(previous => ({ ...previous, [name]: toggleErrorMessage(t, '') }))
+          } finally {
+            if (writesRef.current.get(name) === controller) writesRef.current.delete(name)
+            pendingRef.current.delete(name)
+            if (!controller.signal.aborted) {
+              setPending(previous => {
+                if (previous[name] !== true) return previous
+                const next = { ...previous }
+                delete next[name]
+                return next
+              })
+            }
+          }
+        })()
+      }
+
+      const count = catalog.skills.length
+      const enabledCount = catalog.skills.reduce(
+        (total, skill) => total + (skill.enabled !== false ? 1 : 0),
+        0,
+      )
+      let summaryText = t('status.loading')
+      let summaryTone = 'idle'
+      if (catalog.status === 'ready') {
+        if (catalog.connected) {
+          summaryText = t('status.ready', { enabled: enabledCount, count })
+          summaryTone = 'ready'
+        } else {
+          summaryText = t('status.retrying')
+          summaryTone = 'warn'
+        }
+      } else if (catalog.status === 'error') {
+        summaryText = t('status.retrying')
+        summaryTone = 'warn'
+      }
+
+      const banners = []
+      if (catalog.status === 'ready' && !catalog.connected) {
+        banners.push(h('div', { key: 'reconnecting', className: 'askp-banner', role: 'status' },
+          h(NoticeGlyph, { size: 16, className: 'askp-banner-icon' }),
+          h('span', null, t('notice.reconnecting'))))
+      }
+      if (catalog.status === 'ready' && catalog.complete === false) {
+        banners.push(h('div', { key: 'incomplete', className: 'askp-banner', role: 'status' },
+          h(NoticeGlyph, { size: 16, className: 'askp-banner-icon' }),
+          h('span', null, t('notice.incomplete'))))
+      }
+
+      let body
+      if (catalog.status === 'loading') {
+        body = h('div', {
+          className: 'askp-skeleton',
+          role: 'status',
+          'aria-label': t('status.loading'),
+          'data-testid': 'available-skills-loading',
+        }, [0, 1, 2, 3].map(index => h('div', {
+          key: index,
+          className: 'askp-skeleton-row',
+          'aria-hidden': 'true',
+        },
+        h('div', { className: 'askp-skeleton-stack' },
+          h('span', { className: 'askp-skeleton-line', style: { width: '64%' } }),
+          h('span', { className: 'askp-skeleton-line', style: { width: '106px', height: '20px' } })),
+        h('div', { className: 'askp-skeleton-stack' },
+          h('span', { className: 'askp-skeleton-line', style: { width: '94%' } }),
+          h('span', { className: 'askp-skeleton-line', style: { width: '78%' } }),
+          h('span', { className: 'askp-skeleton-line', style: { width: '34%', height: '9px' } })))))
+      } else if (catalog.status === 'error') {
+        body = h('div', { className: 'askp-empty askp-empty-error', role: 'alert' },
+          h('div', { className: 'askp-empty-icon', 'aria-hidden': 'true' }, h(NoticeGlyph, { size: 26 })),
+          h('h2', { className: 'askp-empty-title' }, t('error.title')),
+          h('p', { className: 'askp-empty-body' }, t('error.body')))
+      } else if (count === 0) {
+        body = h('div', { className: 'askp-empty', role: 'status' },
+          h('div', { className: 'askp-empty-icon', 'aria-hidden': 'true' }, h(SkillsGlyph, { size: 26 })),
+          h('h2', { className: 'askp-empty-title' }, t('empty.title')),
+          h('p', { className: 'askp-empty-body' }, t('empty.body')))
+      } else {
+        body = h('ul', { className: 'askp-catalog', 'aria-label': t('list.label') },
+          catalog.skills.map((skill, index) => {
+            const name = String(skill.name ?? index)
+            return h(GlobalSkillCard, {
+              key: name,
+              skill,
+              t,
+              onToggle,
+              pending: pending[name] === true,
+              error: errors[name] ?? '',
+            })
+          }))
+      }
+
+      return h('section', {
+        className: 'askp-page',
+        'aria-labelledby': 'available-skills-page-title',
+        'aria-busy': catalog.status === 'loading' ? 'true' : 'false',
+        'data-testid': 'available-skills-page',
+      },
+      h('style', { 'data-available-skills-styles': 'true' }, CSS),
+      h('div', { className: 'askp-scroll' },
+        h('div', { className: 'askp-content' },
+          h('header', { className: 'askp-header' },
+            h('div', { className: 'askp-heading' },
+              h('h1', { id: 'available-skills-page-title', className: 'askp-title' }, t('page.title')),
+              h('p', { className: 'askp-subtitle' }, t('page.subtitle'))),
+            h('div', {
+              className: 'askp-summary',
+              role: 'status',
+              'aria-live': 'polite',
+              'aria-atomic': 'true',
+              'data-testid': 'available-skills-count',
+            },
+            h('span', { className: 'askp-summary-dot', 'data-tone': summaryTone, 'aria-hidden': 'true' }),
+            h('span', { className: 'askp-summary-text' }, summaryText))),
+          banners.length === 0 ? null : h('div', { className: 'askp-banners' }, banners),
+          body,
+          catalog.status === 'ready'
+            ? h('p', { className: 'askp-footnote' }, t('page.footnote'))
+            : null)))
+    }
+
     function HeaderAction({ t, openShelf }) {
       return h(React.Fragment, null,
         h('style', { 'data-session-skill-shelf-styles': 'true' }, CSS),
@@ -1346,10 +2158,15 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'connection', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
+        const tGlobal = ctx.locale.bind(GLOBAL_NS)
 
         ctx.effect(
           () => ctx.locale.register(NS, { zh: ZH, en: EN }),
           'session-skill-shelf: dictionaries',
+        )
+        ctx.effect(
+          () => ctx.locale.register(GLOBAL_NS, { zh: GLOBAL_ZH, en: GLOBAL_EN }),
+          'skill-hub: global dictionaries',
         )
 
         ctx.effect(() => ctx.sidebarRightTabs.register({
@@ -1392,6 +2209,26 @@ window.__ModuleLoader__.load({
           locale: NS,
           inject: () => ({ openShelf }),
         }, HeaderAction))
+
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: GLOBAL_PANEL_ID,
+          locale: GLOBAL_NS,
+          inject: () => ({
+            readCatalog: (request, signal) =>
+              ctx.connection.rpc.call(GLOBAL_CHANNEL, 'read', request, signal),
+            setEnabled: (request, signal) =>
+              ctx.connection.rpc.call(GLOBAL_CHANNEL, 'set', request, signal),
+          }),
+        }, GlobalSkillPanel))
+
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: GLOBAL_PANEL_ID,
+          order: 30,
+          locale: GLOBAL_NS,
+          label: () => tGlobal('panel.label'),
+        }, SkillsGlyph))
       },
     }
   },
