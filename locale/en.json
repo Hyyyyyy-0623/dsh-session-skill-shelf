@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session skill shelf",
+    "description": "Adds a Skills entry beside the session title that opens a skill shelf for the current conversation. It reads the manually invocable skills resolved for this workspace and preset, with search, live refresh, and a manual-only badge. Click a skill to send /skill-name in this conversation—along with any plain-text composer draft or attachments—to start it right away. Submission, queue, and failure states are shown; structured @ references are never silently flattened."
+  }
+}
