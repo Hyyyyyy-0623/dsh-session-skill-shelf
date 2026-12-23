@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useCallback, useEffect, useId, useRef, useState } = React
+    const { useCallback, useEffect, useId, useMemo, useRef, useState } = React
 
     const NS = 'sessionSkillShelf'
     const KIND = 'session-skill-shelf'
@@ -1261,6 +1261,15 @@ window.__ModuleLoader__.load({
       return result
     }
 
+    function isValidCatalogResult(result) {
+      return result !== null && result !== undefined && result.ok === true
+        && result.value !== null && typeof result.value === 'object'
+        && typeof result.value.revision === 'number'
+        && Number.isSafeInteger(result.value.revision)
+        && result.value.revision >= 0
+        && Array.isArray(result.value.skills)
+    }
+
     function makeInvocationLine(name, draft) {
       const task = typeof draft === 'string' ? draft.trim() : ''
       return task === '' ? `/${name}` : `/${name} ${task}`
@@ -1401,7 +1410,6 @@ window.__ModuleLoader__.load({
 
       const pendingRef = useRef(false)
       const feedbackTimer = useRef(null)
-      const wasVisible = useRef(visible)
       const readCatalogRef = useRef(readCatalog)
       const searchRef = useRef(null)
       const refreshRef = useRef(null)
@@ -1443,15 +1451,13 @@ window.__ModuleLoader__.load({
         if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current)
       }, [])
 
-      useEffect(() => {
-        const was = wasVisible.current
-        wasVisible.current = visible
-        if (visible && !was && pendingRef.current === false) reload()
-      }, [visible, reload])
-
       useEffect(() => tab.actions.bindCommands({ refresh: reload }), [tab.actions, reload])
 
       useEffect(() => {
+        // A hidden shelf must not keep a long-poll alive. For an ordinary
+        // inactive tab this effect is unmounted anyway; session-kept views may
+        // stay mounted while collapsed, and this guard covers that case.
+        if (!visible) return undefined
         const controller = new AbortController()
         const signal = controller.signal
         let cancelled = false
@@ -1468,12 +1474,7 @@ window.__ModuleLoader__.load({
               const request = revision === undefined ? {} : { since: revision }
               const result = await readCatalogRef.current(request, signal)
               if (cancelled || signal.aborted) return
-              if (result !== null && result !== undefined && result.ok === true
-                && result.value !== null && typeof result.value === 'object'
-                && typeof result.value.revision === 'number'
-                && Number.isSafeInteger(result.value.revision)
-                && result.value.revision >= 0
-                && Array.isArray(result.value.skills)) {
+              if (isValidCatalogResult(result)) {
                 revision = result.value.revision
                 setIsChecking(false)
                 setCatalog({
@@ -1488,7 +1489,7 @@ window.__ModuleLoader__.load({
                 ? result.error.message
                 : 'catalog read failed'
               throw new Error(detail)
-            } catch (error) {
+            } catch {
               if (cancelled || signal.aborted) return
               setIsChecking(false)
               setCatalog(previous => previous.status === 'ready'
@@ -1505,7 +1506,7 @@ window.__ModuleLoader__.load({
           cancelled = true
           controller.abort()
         }
-      }, [sessionId, refreshEpoch])
+      }, [sessionId, refreshEpoch, visible])
 
       useEffect(() => {
         if (invocation === null) return
@@ -1595,26 +1596,28 @@ window.__ModuleLoader__.load({
 
       const total = catalog.skills.length
       const normalizedQuery = query.trim().toLowerCase()
-      let rows
-      if (normalizedQuery === '') {
-        rows = catalog.skills.map((skill, index) => ({ skill, index }))
-      } else {
-        rows = []
+      const rows = useMemo(() => {
+        if (normalizedQuery === '') {
+          return catalog.skills.map((skill, index) => ({ skill, index }))
+        }
+        const matches = []
         for (let index = 0; index < catalog.skills.length; index += 1) {
           const skill = catalog.skills[index]
           const haystack = `${skill.name}\n${skill.description}\n${skill.whenToUse}`.toLowerCase()
-          if (haystack.includes(normalizedQuery)) rows.push({ skill, index })
+          if (haystack.includes(normalizedQuery)) matches.push({ skill, index })
         }
-      }
+        return matches
+      }, [catalog.skills, normalizedQuery])
 
-      let queuedSkillName = null
-      for (const skill of catalog.skills) {
-        if (queueHasInvocation(queue, skill.name)
-          || pendingHasQueuedInvocation(pendingSubmissions, skill.name)) {
-          queuedSkillName = skill.name
-          break
+      const queuedSkillName = useMemo(() => {
+        for (const skill of catalog.skills) {
+          if (queueHasInvocation(queue, skill.name)
+            || pendingHasQueuedInvocation(pendingSubmissions, skill.name)) {
+            return skill.name
+          }
         }
-      }
+        return null
+      }, [catalog.skills, queue, pendingSubmissions])
       const queuedElsewhere = invocation === null && queuedSkillName !== null
       const offline = catalog.status === 'ready' && catalog.connected === false
       const busy = phase !== 'plain' || invocation !== null || queuedElsewhere || offline
@@ -1932,9 +1935,7 @@ window.__ModuleLoader__.load({
               const request = revision === undefined ? {} : { since: revision }
               const result = await readCatalogRef.current(request, controller.signal)
               if (controller.signal.aborted || cancelled) return
-              if (result !== null && result !== undefined && result.ok === true
-                && result.value !== null && typeof result.value === 'object'
-                && Array.isArray(result.value.skills)) {
+              if (isValidCatalogResult(result)) {
                 const value = result.value
                 revision = value.revision
                 setCatalog({
@@ -1952,7 +1953,7 @@ window.__ModuleLoader__.load({
                 ? result.error.message
                 : 'catalog read failed'
               throw new Error(detail)
-            } catch (error) {
+            } catch {
               if (controller.signal.aborted || cancelled) return
               setCatalog(previous => ({
                 ...previous,
@@ -2012,7 +2013,7 @@ window.__ModuleLoader__.load({
                 : ''
               setErrors(previous => ({ ...previous, [name]: toggleErrorMessage(t, code) }))
             }
-          } catch (error) {
+          } catch {
             if (controller.signal.aborted) return
             setErrors(previous => ({ ...previous, [name]: toggleErrorMessage(t, '') }))
           } finally {

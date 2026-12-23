@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-session-skill-shelf",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "One DSH skill hub: a global Available skills page with persistent enable switches, plus a session Skills shelf that invokes a skill in one click.",

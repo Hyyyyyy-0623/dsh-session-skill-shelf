@@ -315,7 +315,7 @@ export function apply(ctx) {
   }, 'skill-hub: release pending catalog reads')
 
   const waitForChange = (since, signal) => {
-    if (since === undefined || since !== revision || signal.aborted) return Promise.resolve()
+    if (disposed || since === undefined || since !== revision || signal.aborted) return Promise.resolve()
     return new Promise((resolve) => {
       let settled = false
       const done = () => {
@@ -356,6 +356,9 @@ export function apply(ctx) {
         warn(`skill-hub: catalog read before a change failed: ${errorMessage(error)}`)
         return failure('available-skills/read-failed', 'The skill catalog could not be read.')
       }
+      if (signal.aborted || disposed) {
+        return failure('available-skills/aborted', 'The skill change was cancelled.')
+      }
 
       if (!snapshot.skills.some(skill => skill.name === name)) {
         return failure('available-skills/not-found', `Skill "${name}" is no longer available.`)
@@ -378,12 +381,18 @@ export function apply(ctx) {
       }
 
       gate.disabled = next
-      if (!disposed) {
+      try {
         ctx.emit('skills/change')
+      } catch (error) {
+        warn(`skill-hub: skills/change notification failed: ${errorMessage(error)}`)
+      }
+      try {
         // The composer's slash-suggestion cache is cleared by this existing
         // manager invalidation notice. Reusing it avoids leaving a just
         // disabled name suggested by the client after the host has blocked it.
         ctx.emit('plugin-manager/changed', { reason: 'plugin' })
+      } catch (error) {
+        warn(`skill-hub: plugin-manager/changed notification failed: ${errorMessage(error)}`)
       }
       return { ok: true, value: { name, enabled } }
     }

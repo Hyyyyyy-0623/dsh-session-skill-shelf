@@ -40,7 +40,7 @@ const ctx = {
     return cleanup
   },
   locale: {
-    bind(namespace) {
+    bind() {
       return (key, params) => params === undefined ? key : `${key}:${JSON.stringify(params)}`
     },
     register(namespace, value) {

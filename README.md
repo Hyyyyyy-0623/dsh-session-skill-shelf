@@ -45,6 +45,13 @@ https://github.com/Hyyyyyy-0623/dsh-session-skill-shelf
 - DSH `0.3.0-rc.4` 没有单 Skill 启用 API，所以全局开关通过可逆地包装 `SkillRegistry` 的 `snapshot` / `get` 读取实现；卸载插件时会恢复原始方法。
 - 插件不保存凭据，也不写入 Skill 文件。卸载插件会撤下两个视图与入口；已保存的停用名单保留在本机数据目录中。
 
+## 1.1.1 稳定性优化
+
+- 隐藏的会话技能架会中止目录长轮询，重新显示时再读取，避免后台会话持续占用请求。
+- 全局目录和会话目录统一校验目录版本；异常响应不会触发紧凑重试循环。
+- 启停开关提交前再次检查取消状态，并发切换保持串行；通知监听抛错不会把已保存成功的切换误报为失败。
+- 会话技能架的筛选结果与排队状态只在相关数据变化时重新计算。
+
 ## English
 
 One DSH plugin combining two complementary skill views:

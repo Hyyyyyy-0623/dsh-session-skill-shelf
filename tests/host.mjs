@@ -41,7 +41,7 @@ class FakeSkills {
     return (await this.snapshot(options)).skills
   }
 
-  async get(name, options = {}) {
+  async get(name) {
     const found = this.entries.find(entry => entry.name === name)
     return found === undefined
       ? undefined
@@ -49,16 +49,9 @@ class FakeSkills {
   }
 }
 
-function createContext(skills) {
+function createEventBus() {
   const listeners = new Map()
-  const handlers = new Map()
-  const cleanups = []
-  const logs = []
-  const sessionCalls = []
-
-  const ctx = {
-    skills,
-    logger: { warn: message => logs.push(String(message)) },
+  return {
     on(event, listener) {
       const group = listeners.get(event) ?? new Set()
       group.add(listener)
@@ -68,6 +61,27 @@ function createContext(skills) {
     emit(event, ...args) {
       for (const listener of [...(listeners.get(event) ?? [])]) listener(...args)
     },
+  }
+}
+
+const bus = createEventBus()
+
+function createContext(skills) {
+  const handlers = new Map()
+  const offs = []
+  const cleanups = []
+  const logs = []
+  const sessionCalls = []
+
+  const ctx = {
+    skills,
+    logger: { warn: message => logs.push(String(message)) },
+    on(event, listener) {
+      const off = bus.on(event, listener)
+      offs.push(off)
+      return off
+    },
+    emit: bus.emit,
     effect(callback) {
       const result = callback()
       if (typeof result === 'function') cleanups.push(result)
@@ -111,6 +125,7 @@ function createContext(skills) {
     sessionCalls,
     async dispose() {
       for (let index = cleanups.length - 1; index >= 0; index -= 1) await cleanups[index]()
+      for (const off of offs.splice(0)) off()
     },
   }
 }
@@ -197,5 +212,63 @@ await third.dispose()
 assert.equal(Object.hasOwn(skills, 'snapshot'), false)
 assert(third.logs.every(line => !line.includes('failed')))
 
+// A mutation through another mounted instance wakes this instance's readers.
+const sharedSkills = new FakeSkills()
+const alphaInstance = createContext(sharedSkills)
+const betaInstance = createContext(sharedSkills)
+let alphaResult = await alphaInstance.callGlobal('read', {})
+const alphaRevision = alphaResult.value.revision
+const waitingAlpha = alphaInstance.callGlobal('read', { since: alphaRevision })
+const waitingAlphaSession = alphaInstance.callSession({ sessionId: 'session-a', since: alphaRevision })
+let betaResult = await betaInstance.callGlobal('set', { name: 'alpha', enabled: false })
+assert.equal(betaResult.ok, true)
+alphaResult = await waitingAlpha
+assert.equal(alphaResult.ok, true)
+assert.ok(alphaResult.value.revision > alphaRevision)
+assert.equal(alphaResult.value.skills.find(skill => skill.name === 'alpha').enabled, false)
+sessionResult = await waitingAlphaSession
+assert.deepEqual(sessionResult.value.skills.map(skill => skill.name), ['beta'])
+
+// A throwing observer must not turn an already-committed toggle into a failure.
+let observerCalls = 0
+const offThrowingObserver = bus.on('plugin-manager/changed', () => {
+  observerCalls += 1
+  throw new Error('observer failure')
+})
+betaResult = await betaInstance.callGlobal('set', { name: 'beta', enabled: false })
+assert.equal(betaResult.ok, true)
+assert.equal(observerCalls, 1)
+offThrowingObserver()
+assert.ok(betaInstance.logs.some(line => line.includes('plugin-manager/changed notification failed')))
+
+// Aborting a pending long-poll returns the explicit aborted result.
+alphaResult = await alphaInstance.callGlobal('read', {})
+const abortController = new AbortController()
+const abortedRead = alphaInstance.callGlobal(
+  'read',
+  { since: alphaResult.value.revision },
+  OWNER,
+  abortController.signal,
+)
+await Promise.resolve()
+abortController.abort()
+const abortResult = await abortedRead
+assert.equal(abortResult.ok, false)
+assert.equal(abortResult.error.code, 'available-skills/aborted')
+
+// Concurrent toggles are serialized without losing either change.
+const [enableAlpha, enableBeta] = await Promise.all([
+  alphaInstance.callGlobal('set', { name: 'alpha', enabled: true }),
+  betaInstance.callGlobal('set', { name: 'beta', enabled: true }),
+])
+assert.equal(enableAlpha.ok, true)
+assert.equal(enableBeta.ok, true)
+assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), { version: 1, disabled: [] })
+alphaResult = await alphaInstance.callGlobal('read', {})
+assert.deepEqual(alphaResult.value.skills.map(skill => skill.enabled), [true, true])
+await alphaInstance.dispose()
+await betaInstance.dispose()
+assert.equal(Object.hasOwn(sharedSkills, 'snapshot'), false)
+
 await rm(home, { recursive: true, force: true })
-console.log('host tests: global gate, persistent switches, shared revision, session RPC and cleanup OK')
+console.log('host tests: gate, shared invalidation, resilient toggles, abort, concurrency and cleanup OK')
